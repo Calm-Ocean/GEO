@@ -16,7 +16,6 @@ class Settings(BaseSettings):
     # API Keys
     gemini_api_key: str = ""
     perplexity_api_key: str = ""
-    openai_api_key: str = ""
 
     # Auth
     jwt_secret: str = "dev_secret_change_me"

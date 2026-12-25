@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import {
   Target, TrendingUp, Globe, Zap, Newspaper, PenTool,
-  Star, Layers, ExternalLink, ArrowUpRight,
+  Star, Layers, ExternalLink,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { analysisAPI } from '../services/api';
@@ -38,11 +38,7 @@ export default function ReportPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadReport();
-  }, [id]);
-
-  const loadReport = async () => {
+  const loadReport = useCallback(async () => {
     try {
       const res = await analysisAPI.report(id);
       setData(res.data);
@@ -51,7 +47,11 @@ export default function ReportPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
 
   if (loading) {
     return (
@@ -103,7 +103,7 @@ export default function ReportPage() {
   }));
 
   const categoryPieData = Object.entries(sourceCategories)
-    .filter(([_, v]) => v > 0)
+    .filter(([, v]) => v > 0)
     .map(([cat, count]) => ({
       name: cat.charAt(0).toUpperCase() + cat.slice(1),
       value: count,
@@ -195,7 +195,7 @@ export default function ReportPage() {
                     <YAxis dataKey="domain" type="category" stroke="#55556a" fontSize={11} width={150} />
                     <Tooltip
                       contentStyle={CUSTOM_TOOLTIP_STYLE}
-                      formatter={(value, name) => [value, 'Citations']}
+                      formatter={(value) => [value, 'Citations']}
                       labelFormatter={(label) => `Source: ${label}`}
                     />
                     <Bar dataKey="count" radius={[0, 6, 6, 0]} maxBarSize={28}>

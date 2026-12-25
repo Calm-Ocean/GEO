@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Sparkles, Check, Edit3, Save, X, Play, RefreshCw } from 'lucide-react';
+import { Sparkles, Edit3, Save, X, Play, RefreshCw } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { promptAPI, campaignAPI } from '../services/api';
 
@@ -25,11 +25,7 @@ export default function PromptSelectionPage() {
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, [id]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [campaignRes, promptsRes] = await Promise.all([
         campaignAPI.get(id),
@@ -43,7 +39,11 @@ export default function PromptSelectionPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -116,7 +116,7 @@ export default function PromptSelectionPage() {
       await promptAPI.edit(id, promptId, editText);
       setPrompts(prompts.map((p) => (p.id === promptId ? { ...p, text: editText } : p)));
       setEditingId(null);
-    } catch (err) {
+    } catch {
       alert('Failed to save edit');
     }
   };

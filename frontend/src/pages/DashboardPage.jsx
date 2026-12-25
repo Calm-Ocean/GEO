@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Trash2, ChevronRight, BarChart3, Clock, Target } from 'lucide-react';
+import { Plus, Search, Trash2, ChevronRight, Clock, Target } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { campaignAPI } from '../services/api';
 
@@ -19,10 +19,6 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    loadCampaigns();
-  }, []);
-
   const loadCampaigns = async () => {
     try {
       const res = await campaignAPI.list();
@@ -33,6 +29,10 @@ export default function DashboardPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadCampaigns();
+  }, []);
 
   const handleDelete = async (id, e) => {
     e.stopPropagation();

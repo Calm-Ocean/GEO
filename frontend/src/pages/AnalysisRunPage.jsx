@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Play, CheckCircle, XCircle, Clock, Loader, BarChart3 } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -22,26 +22,7 @@ export default function AnalysisRunPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const pollRef = useRef(null);
 
-  useEffect(() => {
-    loadCampaign();
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [id]);
-
-  const loadCampaign = async () => {
-    try {
-      const res = await campaignAPI.get(id);
-      setCampaign(res.data);
-      if (['running', 'analyzing', 'completed'].includes(res.data.status)) {
-        setStarted(true);
-        pollStatus();
-        pollRef.current = setInterval(pollStatus, 3000);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const pollStatus = async () => {
+  const pollStatus = useCallback(async () => {
     try {
       const res = await scrapingAPI.status(id);
       setStatus(res.data);
@@ -54,7 +35,26 @@ export default function AnalysisRunPage() {
     } catch (err) {
       console.error(err);
     }
-  };
+  }, [id]);
+
+  const loadCampaign = useCallback(async () => {
+    try {
+      const res = await campaignAPI.get(id);
+      setCampaign(res.data);
+      if (['running', 'analyzing', 'completed'].includes(res.data.status)) {
+        setStarted(true);
+        pollStatus();
+        pollRef.current = setInterval(pollStatus, 3000);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }, [id, pollStatus]);
+
+  useEffect(() => {
+    loadCampaign();
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [loadCampaign]);
 
   const handleStart = async () => {
     setStarting(true);

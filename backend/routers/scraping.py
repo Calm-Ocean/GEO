@@ -75,6 +75,13 @@ async def run_campaign(
                     llm_name=llm_name,
                     status=ResponseStatus.PENDING,
                 ))
+            else:
+                # Reset existing response and clear stale citations on re-run
+                existing.status = ResponseStatus.PENDING
+                existing.response_text = None
+                existing.error_message = None
+                existing.duration_seconds = None
+                db.query(Citation).filter(Citation.llm_response_id == existing.id).delete()
     db.commit()
 
     # Capture brand context for workers
@@ -120,7 +127,7 @@ async def run_campaign(
                 target_resp.duration_seconds = result.duration_seconds
 
                 if result.success:
-                    target_resp.status = "completed"
+                    target_resp.status = ResponseStatus.COMPLETED
                     # Save citations
                     for cit in result.citations:
                         session.add(Citation(
@@ -132,19 +139,19 @@ async def run_campaign(
                             position=cit.position,
                         ))
                 else:
-                    target_resp.status = "failed"
+                    target_resp.status = ResponseStatus.FAILED
                     target_resp.error_message = result.error_message
 
             camp = session.query(Campaign).filter(Campaign.id == campaign_id).first()
             if camp:
-                camp.status = "analyzing"
+                camp.status = CampaignStatus.ANALYZING
             session.commit()
 
         except Exception as e:
             try:
                 camp = session.query(Campaign).filter(Campaign.id == campaign_id).first()
                 if camp:
-                    camp.status = "failed"
+                    camp.status = CampaignStatus.FAILED
                 session.commit()
             except Exception:
                 pass

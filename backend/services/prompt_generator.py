@@ -2,12 +2,18 @@
 Prompt Generator — Uses Google Gemini API to generate human-like GEO prompts.
 """
 
+import asyncio
 import json
 import google.generativeai as genai
 from backend.config import settings
 
-# Configure the Gemini API
-genai.configure(api_key=settings.gemini_api_key)
+# Configure the Gemini API if a real key is provided
+def _is_valid_key(key: str | None) -> bool:
+    return bool(key and key.strip() and not key.strip().startswith("your_"))
+
+
+if _is_valid_key(settings.gemini_api_key):
+    genai.configure(api_key=settings.gemini_api_key)
 
 # Prompt categories that cover different search intents
 PROMPT_CATEGORIES = [
@@ -73,15 +79,23 @@ Return ONLY a valid JSON array with objects containing "text" and "category" fie
 Example: [{{"text": "what's better notion or obsidian for students", "category": "comparison"}}]
 """
 
+    if not _is_valid_key(settings.gemini_api_key):
+        return _generate_fallback_prompts(brand_name, competitors, num_prompts)
+
     try:
         model = genai.GenerativeModel("gemini-2.0-flash")
-        response = model.generate_content(
-            system_prompt,
-            generation_config=genai.types.GenerationConfig(
-                temperature=0.9,
-                top_p=0.95,
-                max_output_tokens=4096,
+        response = await asyncio.wait_for(
+            asyncio.to_thread(
+                model.generate_content,
+                system_prompt,
+                generation_config=genai.types.GenerationConfig(
+                    temperature=0.9,
+                    top_p=0.95,
+                    max_output_tokens=4096,
+                ),
+                request_options={"timeout": 20},
             ),
+            timeout=25.0,
         )
 
         # Extract JSON from the response
