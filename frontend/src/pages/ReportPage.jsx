@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import {
   Target, TrendingUp, Globe, Zap, Newspaper, PenTool,
-  Star, Layers, ExternalLink,
+  Star, Layers, ExternalLink, Download,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { analysisAPI } from '../services/api';
@@ -124,6 +124,101 @@ export default function ReportPage() {
     });
   })();
 
+  const escapeHtml = (str) =>
+    String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const handleDownloadReport = () => {
+    const slug = (campaign.brand_name || 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const generatedAt = report.created_at ? new Date(report.created_at).toLocaleString() : new Date().toLocaleString();
+
+    const citationRows = topCitations
+      .map(
+        (c, i) => `<tr>
+          <td>#${i + 1}</td>
+          <td><strong>${escapeHtml(c.domain)}</strong></td>
+          <td>${c.count}</td>
+          <td>${c.percentage}%</td>
+          <td>${escapeHtml((c.appears_in_llms || []).join(', '))}</td>
+          <td>${(c.urls || []).slice(0, 2).map((u) => `<a href="${escapeHtml(u)}">${escapeHtml(u)}</a>`).join('<br/>')}</td>
+        </tr>`
+      )
+      .join('');
+
+    const llmRows = Object.entries(llmComparison)
+      .map(
+        ([llm, info]) => `<tr>
+          <td><strong>${escapeHtml(llm)}</strong></td>
+          <td>${info.total_citations || 0}</td>
+          <td>${info.unique_domains || 0}</td>
+          <td>${escapeHtml((info.top_domains || []).slice(0, 5).map((d) => `${d.domain} (${d.count})`).join(', '))}</td>
+        </tr>`
+      )
+      .join('');
+
+    const recCards = recommendations
+      .map(
+        (r) => `<div class="rec-card">
+          <div class="rec-head"><strong>${escapeHtml(r.title)}</strong> <span class="pill">${escapeHtml(r.priority || 'medium')}</span></div>
+          <p>${escapeHtml(r.description)}</p>
+        </div>`
+      )
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>GEO Report — ${escapeHtml(campaign.brand_name)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; max-width: 1000px; margin: 32px auto; padding: 0 20px; line-height: 1.5; }
+  h1 { margin-bottom: 4px; }
+  .subtitle { color: #475569; margin-bottom: 24px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; background: #f8fafc; }
+  .kpi-val { font-size: 26px; font-weight: 800; display: block; }
+  .kpi-lbl { font-size: 12px; color: #64748b; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 28px; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; font-size: 12px; text-transform: uppercase; }
+  .rec-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: #f8fafc; }
+  .rec-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .pill { font-size: 11px; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #e0e7ff; color: #3730a3; }
+</style>
+</head>
+<body>
+  <h1>GEO Analysis Report — ${escapeHtml(campaign.brand_name)}</h1>
+  <div class="subtitle">Competitors: ${escapeHtml((campaign.competitors || []).join(', '))} | Industry: ${escapeHtml(campaign.industry || 'General')} | Generated: ${escapeHtml(generatedAt)}</div>
+  <div class="kpis">
+    <div class="kpi"><span class="kpi-val">${report.total_citations || 0}</span><span class="kpi-lbl">Total Citations</span></div>
+    <div class="kpi"><span class="kpi-val">${visibility.total_unique_sources || 0}</span><span class="kpi-lbl">Unique Sources</span></div>
+    <div class="kpi"><span class="kpi-val">${report.total_responses || 0}</span><span class="kpi-lbl">LLM Responses</span></div>
+    <div class="kpi"><span class="kpi-val">${visibility.source_diversity_score || 0}/100</span><span class="kpi-lbl">Diversity Score</span></div>
+  </div>
+  <h2>Top Cited Domains</h2>
+  <table><thead><tr><th>Rank</th><th>Domain</th><th>Citations</th><th>Share</th><th>AI Engines</th><th>Sample URLs</th></tr></thead><tbody>${citationRows}</tbody></table>
+  <h2>Cross-LLM Comparison</h2>
+  <table><thead><tr><th>AI Engine</th><th>Total Citations</th><th>Unique Domains</th><th>Top Domains</th></tr></thead><tbody>${llmRows}</tbody></table>
+  <h2>Actionable Playbooks &amp; Recommendations</h2>
+  ${recCards || '<p>No recommendations available.</p>'}
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}-geo-report.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <>
       <Navbar />
@@ -135,8 +230,12 @@ export default function ReportPage() {
               {campaign.brand_name} vs. {campaign.competitors?.join(', ')}
             </p>
           </div>
-          <div className="report-meta">
+          <div className="report-meta" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span className="badge badge-success">Completed</span>
+            <button className="btn btn-primary" onClick={handleDownloadReport}>
+              <Download size={16} />
+              Download Report
+            </button>
           </div>
         </div>
 
